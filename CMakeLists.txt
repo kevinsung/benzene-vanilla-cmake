@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.5)
 project(benzene-cmake)
 
-find_package(Boost COMPONENTS thread system filesystem program_options date_time)
+find_package(Boost COMPONENTS thread filesystem program_options date_time)
 
 set(CMAKE_CXX_STANDARD 11)
 set(pkgdatadir ${CMAKE_CURRENT_SOURCE_DIR}/share)
