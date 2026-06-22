@@ -1,7 +1,9 @@
 file(GLOB smartgame_SRC *.cpp *.h *.hpp)
 
-if(${APPLE})
-  # otherwise ranlib will fail with the "has no symbols" error
+if(APPLE OR EMSCRIPTEN)
+  # otherwise ranlib will fail with the "has no symbols" error (APPLE);
+  # SgProcess uses fork/exec to spawn external GTP subprocesses, which
+  # Emscripten doesn't support and mohex's normal play path never calls.
   list(FILTER smartgame_SRC EXCLUDE REGEX ".*SgProcess\..*")
 endif()
 

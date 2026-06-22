@@ -23,14 +23,36 @@ using namespace benzene;
 
 //----------------------------------------------------------------------------
 
+namespace {
+
+#ifdef __EMSCRIPTEN__
+// Full-size (2^20/2^21 entry) solver transposition tables cost ~700MB
+// (DfsData/DfpnData each store fixed-size bitset_t fillin arrays sized
+// for the compile-time MAX_WIDTH=19 board, regardless of the actual
+// requested board size) -- far more than fits in a WASM build's
+// memory ceiling, and unused by mohex's normal MCTS "genmove" path
+// (only the dfs-solve/dfpn-solve exhaustive solvers touch them).
+// Shrink them drastically for WASM; those solver commands remain
+// available, just with less transposition-table capacity.
+const int DFS_HASHTABLE_BITS = 14;  // 16K entries
+const int DFPN_HASHTABLE_BITS = 15; // 32K entries
+#else
+const int DFS_HASHTABLE_BITS = 20;
+const int DFPN_HASHTABLE_BITS = 21;
+#endif
+
+}
+
+//----------------------------------------------------------------------------
+
 CommonHtpEngine::CommonHtpEngine(int boardsize)
     : HexHtpEngine(boardsize),
       m_pe(m_board.Width(), m_board.Height()),
       m_se(m_board.Width(), m_board.Height()),
       m_dfsSolver(),
       m_dfpnSolver(),
-      m_dfsHashTable(new DfsHashTable(1 << 20)), // TT with 2^20 entries
-      m_dfpnHashTable(new DfpnHashTable(1 << 21)), // TT with 2^21 entries
+      m_dfsHashTable(new DfsHashTable(1 << DFS_HASHTABLE_BITS)),
+      m_dfpnHashTable(new DfpnHashTable(1 << DFPN_HASHTABLE_BITS)),
       m_dfsDB(0),
       m_dfpnDB(0),
       m_dfsParam(),

@@ -1,21 +1,76 @@
 cmake_minimum_required(VERSION 3.5)
 project(benzene-cmake)
 
-find_package(Boost COMPONENTS thread filesystem program_options date_time)
+if (EMSCRIPTEN)
+    # Emscripten's toolchain file restricts find_package() to its own
+    # sysroot, so a normal find_package(Boost) won't see a Boost built
+    # for wasm32 elsewhere on disk. Point directly at a Boost prefix
+    # built with this project's user-config-emscripten.jam recipe
+    # (thread, filesystem, program_options, date_time, system, chrono,
+    # atomic; see README/wasm notes), passed in at configure time, e.g.:
+    #   emcmake cmake -DBOOST_WASM_ROOT=/path/to/boost-wasm-install ..
+    if (NOT BOOST_WASM_ROOT)
+        message(FATAL_ERROR "EMSCRIPTEN build requires -DBOOST_WASM_ROOT=<prefix of a wasm32 Boost build>")
+    endif()
+    set(Boost_INCLUDE_DIRS ${BOOST_WASM_ROOT}/include)
+    set(Boost_LIBRARIES
+            ${BOOST_WASM_ROOT}/lib/libboost_thread.a
+            ${BOOST_WASM_ROOT}/lib/libboost_filesystem.a
+            ${BOOST_WASM_ROOT}/lib/libboost_program_options.a
+            ${BOOST_WASM_ROOT}/lib/libboost_date_time.a
+            ${BOOST_WASM_ROOT}/lib/libboost_system.a
+            ${BOOST_WASM_ROOT}/lib/libboost_chrono.a
+            ${BOOST_WASM_ROOT}/lib/libboost_atomic.a)
+
+    # Berkeley DB is impractical to cross-compile for wasm32 and mohex's
+    # opening book is optional (never opened unless "book-open" is run
+    # explicitly), so stub out the few symbols HashDB.hpp needs at
+    # compile/link time. Declaring a target literally named "db" makes
+    # every existing target_link_libraries(... db) in this project pick
+    # this up instead of the real system library, no other file needs
+    # to change.
+    add_library(db STATIC src/util/wasm-stubs/db_stub.cpp)
+    target_include_directories(db PUBLIC src/util/wasm-stubs)
+else()
+    find_package(Boost COMPONENTS thread filesystem program_options date_time)
+endif()
 
 set(CMAKE_CXX_STANDARD 11)
 set(pkgdatadir ${CMAKE_CURRENT_SOURCE_DIR}/share)
 set(top_srcdir ${CMAKE_CURRENT_SOURCE_DIR})
-add_definitions(-DABS_TOP_SRCDIR="${top_srcdir}"
-        -DDATADIR="${pkgdatadir}"
-        -DNDEBUG
-        )
+if (EMSCRIPTEN)
+    # mohex looks up its data files relative to ABS_TOP_SRCDIR/share and
+    # DATADIR (see src/util/Misc.cpp MiscUtil::OpenFile); under
+    # Emscripten these need to be the in-VFS path the build preloads
+    # share/ into -- "/share" (see --preload-file in src/mohex/CMakeLists.txt),
+    # not the host path. ABS_TOP_SRCDIR="/" makes the first lookup
+    # (ABS_TOP_SRCDIR/share/name) resolve to the same place.
+    add_definitions(-DABS_TOP_SRCDIR="/"
+            -DDATADIR="/share"
+            -DNDEBUG
+            )
+else()
+    add_definitions(-DABS_TOP_SRCDIR="${top_srcdir}"
+            -DDATADIR="${pkgdatadir}"
+            -DNDEBUG
+            )
+endif()
 
 set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -Wconversion -Wextra")
-if (${APPLE}) 
+if (${APPLE})
     message("using -stdlib=libc++")
     set(CMAKE_CXX_FLAGS "-std=c++11 -stdlib=libc++ -O3 -Wconversion -Wextra")
     set(CMAKE_EXE_LINKER_FLAGS "-stdlib=libc++")
+endif()
+if (EMSCRIPTEN)
+    # -pthread must be on every compiled TU (not just the final link)
+    # since mohex's MCTS search (src/smartgame/SgUctSearch.cpp) spawns a
+    # real boost::thread even when num_threads=1. -fexceptions is
+    # needed because mohex relies on C++ exceptions throughout
+    # (BenzeneException, GtpFailure); Emscripten's runtime support for
+    # catching them must be requested at link time too -- see
+    # -sNO_DISABLE_EXCEPTION_CATCHING in src/mohex/CMakeLists.txt.
+    set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -pthread -fexceptions")
 endif()
 
 add_subdirectory(src)
