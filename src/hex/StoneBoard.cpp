@@ -219,6 +219,27 @@ void StoneBoard::MirrorBoard()
     ComputeHash();
 }
 
+void StoneBoard::SwapPieces()
+{
+    bitset_t interior = m_played & Const().GetCells();
+    BenzeneAssert(interior.count() == 1);
+    HexPoint p = static_cast<HexPoint>(BitsetUtil::FirstSetBit(interior));
+    HexColor c = GetColor(p);
+    HexPoint m = BoardUtil::Mirror(Const(), p);
+
+    // Remove the opening stone.
+    m_played.reset(p);
+    AddColor(EMPTY, p);
+
+    // Place the opponent's stone at the reflected cell. If the
+    // opening move was on the diagonal, p == m, so this simply
+    // recolors the cell.
+    AddColor(!c, m);
+    m_played.set(m);
+
+    ComputeHash();
+}
+
 //----------------------------------------------------------------------------
 
 void StoneBoard::SetPosition(const StoneBoard& brd)

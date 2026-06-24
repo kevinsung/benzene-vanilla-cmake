@@ -50,6 +50,8 @@ Game::ReturnType Game::PlayMove(HexColor color, HexPoint cell)
         return OCCUPIED_CELL;
 
     m_board->PlayMove(color, cell);
+    if (HexPointUtil::isSwap(cell))
+        m_board->SwapPieces();
     m_history.push_back(Move(color, cell));
 
     return VALID_MOVE;
@@ -59,7 +61,14 @@ void Game::UndoMove()
 {
     if (m_history.empty())
         return;
-    m_board->UndoMove(m_history.back().Point());
+    HexPoint cell = m_history.back().Point();
+    if (HexPointUtil::isSwap(cell))
+    {
+        m_board->UndoMove(SWAP_PIECES);
+        m_board->SwapPieces();
+    }
+    else
+        m_board->UndoMove(cell);
     m_history.pop_back();
 }
 

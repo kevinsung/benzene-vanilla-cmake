@@ -245,6 +245,17 @@ public:
 	updated. */
     void MirrorBoard();
 
+    /** Implements Hex's swap (pie) rule as a reflection: removes the
+        lone opening stone and replaces it with a stone of the
+        opposite color at its mirror image in the diagonal joining
+        acute corners (eg. f7 -> g6). This matches the convention
+        used by GUIs such as Sabaki, where the swap is encoded as a
+        reflected move rather than a same-cell color swap. Requires
+        the board to be square and to have exactly one stone played
+        on an interior cell. Hash is updated. This operation is its
+        own inverse, so it can also be used to undo a swap. */
+    void SwapPieces();
+
     // @}
 
     //-----------------------------------------------------------------------
