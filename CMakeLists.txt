@@ -11,10 +11,10 @@ add_definitions(-DABS_TOP_SRCDIR="${top_srcdir}"
         -DNDEBUG
         )
 
-set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -Wconversion -Wextra")
-if (${APPLE}) 
+set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -march=native -Wconversion -Wextra")
+if (${APPLE})
     message("using -stdlib=libc++")
-    set(CMAKE_CXX_FLAGS "-std=c++11 -stdlib=libc++ -O3 -Wconversion -Wextra")
+    set(CMAKE_CXX_FLAGS "-std=c++11 -stdlib=libc++ -O3 -march=native -Wconversion -Wextra")
     set(CMAKE_EXE_LINKER_FLAGS "-stdlib=libc++")
 endif()
 
